@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Base Pair Checker - Enterprise Genome Framework</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=DM+Mono:wght@400;500&family=Fraunces:ital,wght@0,300;0,600;1,300&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0C0D10;
+  --surface: #13141A;
+  --surface-2: #1A1C24;
+  --surface-3: #22252F;
+  --ink: #E8E7E0;
+  --ink-2: #8B8A84;
+  --ink-3: #4A4A48;
+  --border: rgba(232,231,224,0.07);
+  --border-med: rgba(232,231,224,0.12);
+  --border-strong: rgba(232,231,224,0.18);
+
+  --bp1a: #5B8EC4; --bp1b: #C45B5B;
+  --bp2a: #5BC49A; --bp2b: #C4A05B;
+  --bp3a: #9A5BC4; --bp3b: #5BC4C4;
+  --bp4a: #C45B8E; --bp4b: #8EC45B;
+
+  --connected: #3DB87A;
+  --connected-bg: rgba(61,184,122,0.10);
+  --partial: #D4A017;
+  --partial-bg: rgba(212,160,23,0.10);
+  --broken: #D44F4F;
+  --broken-bg: rgba(212,79,79,0.10);
+
+  --radius: 10px;
+  --radius-lg: 16px;
+  --mono: 'DM Mono', monospace;
+  --sans: 'Inter', sans-serif;
+  --display: 'Fraunces', serif;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: var(--sans); background: var(--bg); color: var(--ink); min-height: 100vh; font-size: 15px; line-height: 1.6; }
+
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--surface-3); border-radius: 2px; }
+
+nav { position: sticky; top: 0; z-index: 100; background: rgba(12,13,16,0.92); backdrop-filter: blur(16px); border-bottom: 1px solid var(--border); padding: 0 2rem; height: 54px; display: flex; align-items: center; justify-content: space-between; }
+.nav-brand { font-family: var(--display); font-size: 15px; font-weight: 600; color: var(--ink); font-style: italic; }
+.nav-brand span { font-style: normal; color: var(--connected); }
+.nav-mono { font-family: var(--mono); font-size: 11px; color: var(--ink-3); }
+
+.page { display: none; }
+.page.active { display: block; }
+
+/* LANDING */
+.landing { min-height: calc(100vh - 54px); display: flex; align-items: center; justify-content: center; padding: 4rem 2rem; position: relative; overflow: hidden; }
+
+.landing-bg {
+  position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse 60% 50% at 50% 50%, rgba(91,142,196,0.05) 0%, transparent 70%);
+}
+
+.dna-visual { position: absolute; right: 8%; top: 50%; transform: translateY(-50%); opacity: 0.15; pointer-events: none; }
+@media (max-width: 900px) { .dna-visual { display: none; } }
+
+.landing-inner { max-width: 580px; position: relative; }
+.l-mono { font-family: var(--mono); font-size: 11px; color: var(--connected); letter-spacing: 0.1em; margin-bottom: 1.5rem; }
+.landing-inner h1 { font-family: var(--display); font-size: clamp(2rem, 4.5vw, 3.2rem); font-weight: 300; line-height: 1.2; color: var(--ink); margin-bottom: 1.25rem; }
+.landing-inner h1 strong { font-weight: 600; }
+.landing-inner p { font-size: 15px; color: var(--ink-2); line-height: 1.7; margin-bottom: 2.5rem; }
+
+.bp-preview { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 2.5rem; }
+.bp-tile { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; }
+.bp-tile-pair { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.bp-dot { width: 8px; height: 8px; border-radius: 50%; }
+.bp-connector { font-family: var(--mono); font-size: 10px; color: var(--ink-3); }
+.bp-tile-label { font-size: 12px; color: var(--ink-2); }
+
+.btn-check { background: var(--connected); color: var(--bg); border: none; padding: 13px 30px; border-radius: var(--radius); font-size: 14px; font-weight: 600; cursor: pointer; font-family: var(--sans); transition: all 0.2s; }
+.btn-check:hover { background: #2DA066; }
+
+/* QUIZ */
+.quiz-wrap { max-width: 680px; margin: 0 auto; padding: 3rem 2rem 6rem; }
+
+.bp-header { margin-bottom: 2rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--border); }
+.bp-id { font-family: var(--mono); font-size: 11px; color: var(--ink-3); letter-spacing: 0.1em; margin-bottom: 12px; }
+.bp-pair-display { display: flex; align-items: center; gap: 16px; margin-bottom: 12px; flex-wrap: wrap; }
+.bp-element { padding: 8px 16px; border-radius: 6px; font-size: 14px; font-weight: 500; }
+.bp-dash { font-family: var(--mono); font-size: 20px; color: var(--ink-3); }
+.bp-title { font-family: var(--display); font-size: 1.6rem; font-weight: 600; color: var(--ink); margin-bottom: 8px; }
+.bp-desc { font-size: 14px; color: var(--ink-2); line-height: 1.6; }
+.bp-theory { font-family: var(--mono); font-size: 12px; color: var(--ink-3); border-left: 2px solid var(--border-strong); padding-left: 12px; margin-top: 10px; line-height: 1.6; }
+
+.check-progress { display: flex; gap: 6px; margin-bottom: 2rem; }
+.cp-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--surface-3); transition: background 0.3s; }
+.cp-dot.done { background: var(--ink-2); }
+.cp-dot.active { background: var(--connected); }
+
+.question-block { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; margin-bottom: 10px; }
+.qb-label { background: var(--surface-2); border-bottom: 1px solid var(--border); padding: 8px 14px; font-family: var(--mono); font-size: 11px; color: var(--ink-3); letter-spacing: 0.06em; }
+.qb-text { padding: 14px; font-size: 14px; color: var(--ink); line-height: 1.6; }
+.qb-options { padding: 0 14px 14px; display: flex; flex-direction: column; gap: 7px; }
+.qb-opt { display: flex; align-items: flex-start; gap: 10px; padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; transition: all 0.15s; background: var(--bg); color: var(--ink); }
+.qb-opt:hover { border-color: var(--border-med); background: var(--surface-2); }
+.qb-opt.sel-connected { border-color: var(--connected); background: rgba(61,184,122,0.08); }
+.qb-opt.sel-partial { border-color: var(--partial); background: rgba(212,160,23,0.08); }
+.qb-opt.sel-broken { border-color: var(--broken); background: rgba(212,79,79,0.08); }
+.qb-radio { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid var(--border-strong); flex-shrink: 0; margin-top: 2px; transition: all 0.15s; display: flex; align-items: center; justify-content: center; }
+.qb-opt.sel-connected .qb-radio { border-color: var(--connected); background: var(--connected); }
+.qb-opt.sel-partial .qb-radio { border-color: var(--partial); background: var(--partial); }
+.qb-opt.sel-broken .qb-radio { border-color: var(--broken); background: var(--broken); }
+.qb-opt[class*="sel-"] .qb-radio::after { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--bg); }
+.qb-text-opt { font-size: 13px; color: var(--ink-2); }
+.qb-opt[class*="sel-"] .qb-text-opt { color: var(--ink); }
+
+.quiz-nav { display: flex; justify-content: space-between; align-items: center; margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--border); }
+.btn-ghost-dk { background: transparent; border: 1px solid var(--border-strong); padding: 10px 20px; border-radius: var(--radius); font-size: 13px; font-family: var(--mono); cursor: pointer; color: var(--ink-2); transition: all 0.15s; }
+.btn-ghost-dk:hover { background: var(--surface-2); color: var(--ink); }
+.btn-fwd-dk { background: var(--ink); color: var(--bg); border: none; padding: 10px 24px; border-radius: var(--radius); font-size: 13px; font-family: var(--mono); font-weight: 500; cursor: pointer; transition: all 0.15s; }
+.btn-fwd-dk:hover { background: var(--ink-2); }
+.btn-fwd-dk:disabled { opacity: 0.3; cursor: not-allowed; }
+
+/* RESULTS */
+.results-wrap { max-width: 760px; margin: 0 auto; padding: 3rem 2rem 6rem; }
+.results-mono { font-family: var(--mono); font-size: 11px; color: var(--ink-3); letter-spacing: 0.1em; margin-bottom: 10px; }
+.results-title { font-family: var(--display); font-size: 2rem; font-weight: 600; color: var(--ink); margin-bottom: 6px; }
+.results-sub { font-size: 14px; color: var(--ink-2); margin-bottom: 2rem; }
+
+.genome-map { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 2.5rem; }
+.bp-result-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.25rem; position: relative; overflow: hidden; }
+.bp-result-card.state-connected { border-color: rgba(61,184,122,0.4); }
+.bp-result-card.state-partial { border-color: rgba(212,160,23,0.4); }
+.bp-result-card.state-broken { border-color: rgba(212,79,79,0.4); }
+.bp-result-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; }
+.bp-result-card.state-connected::before { background: var(--connected); }
+.bp-result-card.state-partial::before { background: var(--partial); }
+.bp-result-card.state-broken::before { background: var(--broken); }
+.bpr-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; }
+.bpr-name { font-size: 14px; font-weight: 500; }
+.bpr-badge { font-family: var(--mono); font-size: 10px; font-weight: 500; padding: 3px 8px; border-radius: 4px; }
+.bpr-pair { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.bpr-el { font-size: 12px; font-weight: 500; padding: 3px 10px; border-radius: 4px; }
+.bpr-plus { font-family: var(--mono); font-size: 12px; color: var(--ink-3); }
+.bpr-signal { font-size: 12px; color: var(--ink-2); line-height: 1.5; }
+
+.detail-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; margin-bottom: 10px; }
+.dc-header { display: flex; align-items: center; gap: 12px; padding: 1rem 1.25rem; cursor: pointer; transition: background 0.15s; }
+.dc-header:hover { background: var(--surface-2); }
+.dc-indicator { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.dc-name { font-size: 14px; font-weight: 500; flex: 1; }
+.dc-state { font-family: var(--mono); font-size: 11px; }
+.dc-arrow { color: var(--ink-3); font-size: 16px; transition: transform 0.2s; }
+.dc-arrow.open { transform: rotate(180deg); }
+.dc-body { display: none; padding: 0 1.25rem 1.25rem; border-top: 1px solid var(--border); }
+.dc-body.open { display: block; }
+.dc-what { font-size: 13px; color: var(--ink-2); line-height: 1.65; padding: 1rem 0; border-bottom: 1px solid var(--border); margin-bottom: 1rem; }
+.dc-findings { margin-bottom: 1rem; }
+.dc-finding { display: flex; gap: 8px; font-size: 13px; color: var(--ink-2); padding: 5px 0; line-height: 1.5; }
+.dc-finding-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; margin-top: 7px; }
+.dc-fix { background: var(--surface-2); border-radius: var(--radius); padding: 12px 14px; }
+.dc-fix-label { font-family: var(--mono); font-size: 10px; color: var(--ink-3); letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 5px; }
+.dc-fix-text { font-size: 13px; color: var(--ink); line-height: 1.6; }
+
+.section-mono { font-family: var(--mono); font-size: 11px; color: var(--ink-3); letter-spacing: 0.08em; text-transform: uppercase; margin: 2rem 0 1rem; }
+
+.priority-row { display: flex; gap: 12px; padding: 12px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 8px; }
+.priority-num { font-family: var(--mono); font-size: 12px; color: var(--ink-3); flex-shrink: 0; }
+.priority-content { font-size: 13px; color: var(--ink-2); line-height: 1.55; }
+.priority-content strong { color: var(--ink); font-weight: 500; }
+
+.results-btns { display: flex; gap: 10px; margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--border); flex-wrap: wrap; }
+.btn-dl-dk { background: var(--ink); color: var(--bg); border: none; padding: 11px 24px; border-radius: var(--radius); font-size: 13px; font-family: var(--mono); cursor: pointer; transition: all 0.15s; }
+.btn-dl-dk:hover { background: var(--ink-2); }
+.btn-reset-dk { background: transparent; border: 1px solid var(--border-strong); padding: 11px 24px; border-radius: var(--radius); font-size: 13px; font-family: var(--mono); cursor: pointer; color: var(--ink-2); transition: all 0.15s; }
+.btn-reset-dk:hover { background: var(--surface-2); color: var(--ink); }
+
+@media (max-width: 580px) { .genome-map { grid-template-columns: 1fr; } .bp-preview { grid-template-columns: 1fr; } }
+@media print { nav, .results-btns { display: none !important; } body { background: white; color: black; } .dc-body { display: block !important; } }
+</style>
+</head>
+<body>
+<nav>
+  <div class="nav-brand">Enterprise <span>Genome</span></div>
+  <div class="nav-mono">BASE PAIR CHECKER</div>
+</nav>
+
+<!-- LANDING -->
+<div class="page active" id="page-landing">
+  <div class="landing">
+    <div class="landing-bg"></div>
+    <svg class="dna-visual" width="100" height="520" viewBox="0 0 100 520">
+      <path d="M50 0 Q85 32 50 65 Q15 98 50 130 Q85 162 50 195 Q15 228 50 260 Q85 292 50 325 Q15 358 50 390 Q85 422 50 455 Q15 488 50 520" stroke="rgba(91,142,196,0.8)" stroke-width="1.5" fill="none"/>
+      <path d="M50 0 Q15 32 50 65 Q85 98 50 130 Q15 162 50 195 Q85 228 50 260 Q15 292 50 325 Q85 358 50 390 Q15 422 50 455 Q85 488 50 520" stroke="rgba(196,91,91,0.8)" stroke-width="1.5" fill="none"/>
+      <line x1="15" y1="65" x2="85" y2="65" stroke="rgba(255,255,255,0.2)" stroke-width="1"/>
+      <line x1="15" y1="130" x2="85" y2="130" stroke="rgba(255,255,255,0.2)" stroke-width="1"/>
+      <line x1="15" y1="195" x2="85" y2="195" stroke="rgba(255,255,255,0.2)" stroke-width="1"/>
+      <line x1="15" y1="260" x2="85" y2="260" stroke="rgba(255,255,255,0.2)" stroke-width="1"/>
+      <line x1="15" y1="325" x2="85" y2="325" stroke="rgba(255,255,255,0.2)" stroke-width="1"/>
+      <line x1="15" y1="390" x2="85" y2="390" stroke="rgba(255,255,255,0.2)" stroke-width="1"/>
+      <line x1="15" y1="455" x2="85" y2="455" stroke="rgba(255,255,255,0.2)" stroke-width="1"/>
+    </svg>
+    <div class="landing-inner">
+      <div class="l-mono">BASE PAIR CHECKER</div>
+      <h1>Are your four governance pairs <strong>bonded or broken</strong>?</h1>
+      <p>The Enterprise Genome Framework defines four base pairs. Each pair must stay connected for transformation to hold. This tool tests each pair and tells you exactly where the bonds have broken.</p>
+
+      <div class="bp-preview">
+        <div class="bp-tile">
+          <div class="bp-tile-pair">
+            <div class="bp-dot" style="background:var(--bp1a)"></div>
+            <div class="bp-connector">&#8596;</div>
+            <div class="bp-dot" style="background:var(--bp1b)"></div>
+          </div>
+          <div class="bp-tile-label" style="color:var(--ink-2)">Strategy &#8596; Architecture</div>
+        </div>
+        <div class="bp-tile">
+          <div class="bp-tile-pair">
+            <div class="bp-dot" style="background:var(--bp2a)"></div>
+            <div class="bp-connector">&#8596;</div>
+            <div class="bp-dot" style="background:var(--bp2b)"></div>
+          </div>
+          <div class="bp-tile-label" style="color:var(--ink-2)">Delivery &#8596; Learning</div>
+        </div>
+        <div class="bp-tile">
+          <div class="bp-tile-pair">
+            <div class="bp-dot" style="background:var(--bp3a)"></div>
+            <div class="bp-connector">&#8596;</div>
+            <div class="bp-dot" style="background:var(--bp3b)"></div>
+          </div>
+          <div class="bp-tile-label" style="color:var(--ink-2)">Complexity &#8596; Experimentation</div>
+        </div>
+        <div class="bp-tile">
+          <div class="bp-tile-pair">
+            <div class="bp-dot" style="background:var(--bp4a)"></div>
+            <div class="bp-connector">&#8596;</div>
+            <div class="bp-dot" style="background:var(--bp4b)"></div>
+          </div>
+          <div class="bp-tile-label" style="color:var(--ink-2)">Metrics &#8596; Investment</div>
+        </div>
+      </div>
+
+      <button class="btn-check" onclick="startCheck()">Check my base pairs</button>
+    </div>
+  </div>
+</div>
+
+<!-- QUIZ -->
+<div class="page" id="page-quiz">
+  <div class="quiz-wrap">
+    <div class="check-progress" id="check-progress"></div>
+    <div id="bp-header"></div>
+    <div id="bp-questions"></div>
+    <div class="quiz-nav">
+      <button class="btn-ghost-dk" id="btn-back" onclick="goBack()" style="visibility:hidden">back</button>
+      <button class="btn-fwd-dk" id="btn-fwd" onclick="goFwd()" disabled>next pair &rarr;</button>
+    </div>
+  </div>
+</div>
+
+<!-- RESULTS -->
+<div class="page" id="page-results">
+  <div class="results-wrap" id="results-wrap"></div>
+</div>
+
+<script>
+const basePairs = [
+  {
+    id: "BP1",
+    name: "Strategy + Architecture",
+    colA: "var(--bp1a)", colB: "var(--bp1b)",
+    elementA: "Strategy", elementB: "Architecture",
+    title: "Strategy and Architecture",
+    desc: "Strategy without architecture is aspiration. Architecture without strategy is abstraction. This pair must stay bonded for intent to become design.",
+    theory: "When this pair breaks, organizations produce strategies that cannot be implemented and architectures that serve no strategic purpose.",
+    what: "This base pair tests whether business strategy reliably produces architecture direction, and whether architecture decisions trace back to strategic intent. When bonded, a change in strategy triggers a change in architecture. When broken, both sides operate independently and transformation loses coherence.",
+    questions: [
+      { text: "How does your business strategy reach your enterprise architecture function?", opts: [
+        { text: "Strategy changes trigger architecture reviews as a matter of process", signal: "connected", score: 2 },
+        { text: "Architects attend strategy sessions but translate informally", signal: "partial", score: 1 },
+        { text: "Strategy is communicated via documents and architects interpret independently", signal: "broken", score: 0 }
+      ]},
+      { text: "When an architecture decision is made, can it be traced to a strategic objective?", opts: [
+        { text: "Yes, every significant architecture decision references a strategic driver", signal: "connected", score: 2 },
+        { text: "Most can, but the traceability is informal and not enforced", signal: "partial", score: 1 },
+        { text: "Architecture decisions are primarily driven by technology factors", signal: "broken", score: 0 }
+      ]},
+      { text: "How quickly does your architecture respond when strategy changes?", opts: [
+        { text: "Architecture is updated in the same planning cycle as strategy", signal: "connected", score: 2 },
+        { text: "Architecture updates happen but with a significant lag", signal: "partial", score: 1 },
+        { text: "Architecture rarely changes when strategy changes", signal: "broken", score: 0 }
+      ]}
+    ],
+    fix: "Create a Strategy-to-Architecture traceability register. Every strategic objective must have an architecture response. Every architecture principle must reference the strategy it serves. Review this register in every architecture governance meeting."
+  },
+  {
+    id: "BP2",
+    name: "Delivery + Learning",
+    colA: "var(--bp2a)", colB: "var(--bp2b)",
+    elementA: "Delivery", elementB: "Learning",
+    title: "Delivery and Learning",
+    desc: "Delivery creates output. Learning creates adaptation. One without the other produces an organization that goes fast without going anywhere.",
+    theory: "When this pair breaks, teams deliver features at high velocity while the enterprise becomes no more capable of achieving its strategic objectives.",
+    what: "This base pair tests whether delivery cycles produce structured learning that feeds back into architecture and governance. When bonded, what teams discover in delivery changes the roadmap. When broken, learning exists informally in people's heads but never changes the plan.",
+    questions: [
+      { text: "What does a sprint review or PI Inspect and Adapt produce, beyond demos and velocity data?", opts: [
+        { text: "Formal learning outputs that can update architecture, backlog, or governance", signal: "connected", score: 2 },
+        { text: "Discussion and informal notes that sometimes influence next planning", signal: "partial", score: 1 },
+        { text: "Primarily status updates and feature demonstrations", signal: "broken", score: 0 }
+      ]},
+      { text: "When delivery evidence contradicts the current plan, what happens?", opts: [
+        { text: "There is a formal process for evidence to trigger a plan change", signal: "connected", score: 2 },
+        { text: "It is discussed and sometimes the plan changes, sometimes not", signal: "partial", score: 1 },
+        { text: "Evidence that contradicts the plan is noted but the plan continues", signal: "broken", score: 0 }
+      ]},
+      { text: "Who sees delivery learning outputs, and what authority do they have?", opts: [
+        { text: "Delivery learning reaches governance and can change roadmaps and investment", signal: "connected", score: 2 },
+        { text: "Delivery learning reaches team leads but rarely goes higher", signal: "partial", score: 1 },
+        { text: "Learning stays within delivery teams and does not reach governance", signal: "broken", score: 0 }
+      ]}
+    ],
+    fix: "Add a mandatory 'Learning Output' to every delivery cycle. It should answer three questions: what did we learn, what does it change, and who needs to act on it. Require the governance forum to formally accept or reject each learning output within two weeks."
+  },
+  {
+    id: "BP3",
+    name: "Complexity + Experimentation",
+    colA: "var(--bp3a)", colB: "var(--bp3b)",
+    elementA: "Complexity", elementB: "Experimentation",
+    title: "Complexity and Experimentation",
+    desc: "Complex problems need safe-to-fail probes, not detailed upfront plans. When organizations apply complicated-domain thinking to complex problems, they commit large budgets to approaches that cannot be validated until it is too late.",
+    theory: "When this pair breaks, organizations design full solutions upfront for problems that are inherently unknowable until you start working on them. The result is large bets on unvalidated assumptions.",
+    what: "This base pair tests whether your organization recognizes complexity and responds with experimentation rather than specification. When bonded, complex capability problems get experiments before commitments. When broken, every problem gets a business case, a plan, and a budget regardless of how much is unknowable at the outset.",
+    questions: [
+      { text: "How does your organization decide whether a problem needs a plan or an experiment?", opts: [
+        { text: "We assess complexity first and route complex problems to safe-to-fail experiments", signal: "connected", score: 2 },
+        { text: "We sometimes run pilots but they are treated as small versions of the final solution", signal: "partial", score: 1 },
+        { text: "Every initiative gets a business case and a plan regardless of problem type", signal: "broken", score: 0 }
+      ]},
+      { text: "When a safe-to-fail experiment is run, how are success and failure defined?", opts: [
+        { text: "Experiments have explicit hypotheses and pre-agreed scale or stop criteria", signal: "connected", score: 2 },
+        { text: "Experiments have some goals but success/failure decisions are made informally at the end", signal: "partial", score: 1 },
+        { text: "We do not run safe-to-fail experiments as a formal practice", signal: "broken", score: 0 }
+      ]},
+      { text: "How is it politically received when an experiment fails and is stopped?", opts: [
+        { text: "Experiment failure is treated as valuable learning and the team is credited for stopping early", signal: "connected", score: 2 },
+        { text: "It is accepted but there is some stigma attached to it", signal: "partial", score: 1 },
+        { text: "Failure is career-limiting so experiments are designed to appear successful", signal: "broken", score: 0 }
+      ]}
+    ],
+    fix: "Classify every initiative in your next portfolio review as Simple, Complicated, or Complex. For any Complex initiative, require a safe-to-fail experiment to be run before full funding is approved. Define experiment success and failure criteria before the work begins, not after."
+  },
+  {
+    id: "BP4",
+    name: "Metrics + Investment",
+    colA: "var(--bp4a)", colB: "var(--bp4b)",
+    elementA: "Capability Metrics", elementB: "Investment",
+    title: "Capability Metrics and Investment",
+    desc: "Metrics without funding authority are reporting theater. Funding without capability metrics is politics. This pair is the selection mechanism of the enterprise genome.",
+    theory: "When this pair breaks, organizations have dashboards that nobody acts on and budgets that nobody challenges. Investment decisions are driven by relationships and commitments rather than evidence of capability improvement.",
+    what: "This base pair tests whether capability performance data actually changes where investment goes. When bonded, a capability metric that shows poor return triggers a funding review. When broken, metrics and funding exist in parallel worlds that never interact.",
+    questions: [
+      { text: "What role does capability performance data play in your funding decisions?", opts: [
+        { text: "Capability data is a primary input to investment decisions and can trigger reallocation", signal: "connected", score: 2 },
+        { text: "Capability data is reviewed alongside financial data but rarely changes decisions", signal: "partial", score: 1 },
+        { text: "Capability data is tracked separately from funding discussions", signal: "broken", score: 0 }
+      ]},
+      { text: "If capability metrics show an initiative is not delivering improvement, what happens to its funding?", opts: [
+        { text: "The governance forum reviews the evidence and can reduce, redirect, or stop funding", signal: "connected", score: 2 },
+        { text: "The issue is raised and the team is asked to present a recovery plan", signal: "partial", score: 1 },
+        { text: "Funding continues because the budget was already approved", signal: "broken", score: 0 }
+      ]},
+      { text: "How frequently is investment reallocated based on performance evidence?", opts: [
+        { text: "At least quarterly, with a formal evidence-based review process", signal: "connected", score: 2 },
+        { text: "Occasionally when a situation becomes serious enough to force a decision", signal: "partial", score: 1 },
+        { text: "Rarely or never within an annual budget cycle", signal: "broken", score: 0 }
+      ]}
+    ],
+    fix: "Build a single view that shows capability metrics and investment side by side. Present this view at every governance forum. Make a rule: no initiative can continue at full funding if its capability metrics have been flat or declining for two consecutive quarters without a documented pivot plan."
+  }
+];
+
+let currentBP = 0;
+let answers = Array(4).fill(null).map(() => Array(3).fill(null));
+
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  window.scrollTo(0, 0);
+}
+
+function startCheck() {
+  currentBP = 0;
+  answers = Array(4).fill(null).map(() => Array(3).fill(null));
+  showPage('page-quiz');
+  renderBP();
+}
+
+function renderProgress() {
+  document.getElementById('check-progress').innerHTML = basePairs.map((_, i) => {
+    const cls = i < currentBP ? 'done' : i === currentBP ? 'active' : '';
+    return `<div class="cp-dot ${cls}"></div>`;
+  }).join('');
+}
+
+function renderBP() {
+  const bp = basePairs[currentBP];
+  document.getElementById('bp-header').innerHTML = `
+    <div class="bp-header">
+      <div class="bp-id">${bp.id} / ${currentBP + 1} of ${basePairs.length}</div>
+      <div class="bp-pair-display">
+        <div class="bp-element" style="background:${bp.colA}20;color:${bp.colA}">${bp.elementA}</div>
+        <div class="bp-dash">&#8596;</div>
+        <div class="bp-element" style="background:${bp.colB}20;color:${bp.colB}">${bp.elementB}</div>
+      </div>
+      <div class="bp-title">${bp.title}</div>
+      <div class="bp-desc">${bp.desc}</div>
+      <div class="bp-theory">${bp.theory}</div>
+    </div>`;
+
+  document.getElementById('bp-questions').innerHTML = bp.questions.map((q, qi) => `
+    <div class="question-block">
+      <div class="qb-label">Question ${qi + 1} of ${bp.questions.length}</div>
+      <div class="qb-text">${q.text}</div>
+      <div class="qb-options">
+        ${q.opts.map((opt, oi) => {
+          const ans = answers[currentBP][qi];
+          const selClass = ans === oi ? `sel-${opt.signal}` : '';
+          return `<div class="qb-opt ${selClass}" onclick="selectAns(${qi}, ${oi})">
+            <div class="qb-radio"></div>
+            <div class="qb-text-opt">${opt.text}</div>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>`).join('');
+
+  document.getElementById('btn-back').style.visibility = currentBP > 0 ? 'visible' : 'hidden';
+  document.getElementById('btn-fwd').textContent = currentBP === 3 ? 'see results →' : 'next pair →';
+  checkFwd();
+  renderProgress();
+}
+
+function selectAns(qi, oi) {
+  answers[currentBP][qi] = oi;
+  renderBP();
+}
+
+function checkFwd() {
+  const allAnswered = answers[currentBP].every(a => a !== null);
+  document.getElementById('btn-fwd').disabled = !allAnswered;
+}
+
+function goFwd() {
+  if (currentBP < 3) { currentBP++; renderBP(); window.scrollTo(0, 0); }
+  else buildResults();
+}
+
+function goBack() {
+  if (currentBP > 0) { currentBP--; renderBP(); window.scrollTo(0, 0); }
+}
+
+function getBPScore(bpIdx) {
+  return basePairs[bpIdx].questions.reduce((sum, q, qi) => {
+    const oi = answers[bpIdx][qi];
+    return sum + (oi !== null ? q.opts[oi].score : 0);
+  }, 0);
+}
+
+function getBPState(score) {
+  if (score >= 5) return { label: 'BONDED', color: 'var(--connected)', bg: 'var(--connected-bg)', cls: 'state-connected' };
+  if (score >= 3) return { label: 'PARTIAL', color: 'var(--partial)', bg: 'var(--partial-bg)', cls: 'state-partial' };
+  return { label: 'BROKEN', color: 'var(--broken)', bg: 'var(--broken-bg)', cls: 'state-broken' };
+}
+
+function buildResults() {
+  const scores = basePairs.map((_, i) => getBPScore(i));
+  const states = scores.map(s => getBPState(s));
+  const brokenCount = states.filter(s => s.label === 'BROKEN').length;
+  const bondedCount = states.filter(s => s.label === 'BONDED').length;
+
+  let overallColor, overallText;
+  if (brokenCount === 0 && bondedCount >= 3) { overallColor = 'var(--connected)'; overallText = 'All or most base pairs are bonded. Your genome has structural integrity. Focus on the partial pairs.'; }
+  else if (brokenCount <= 1) { overallColor = 'var(--partial)'; overallText = `${brokenCount === 1 ? 'One base pair is broken' : 'Some pairs are partial'}. The genome is partially functional but at risk of fracture under transformation pressure.`; }
+  else { overallColor = 'var(--broken)'; overallText = `${brokenCount} base pairs are broken. The genome lacks structural integrity. Transformation will not hold until these bonds are repaired.`; }
+
+  const brokenPairs = basePairs.filter((_, i) => states[i].label === 'BROKEN');
+  const partialPairs = basePairs.filter((_, i) => states[i].label === 'PARTIAL');
+
+  const priorities = [];
+  brokenPairs.forEach(bp => priorities.push({ bp, urgent: true }));
+  partialPairs.forEach(bp => priorities.push({ bp, urgent: false }));
+
+  const html = `
+    <div class="results-mono">PAIR ANALYSIS COMPLETE</div>
+    <div class="results-title">Base pair report</div>
+    <div class="results-sub" style="color:${overallColor}">${overallText}</div>
+
+    <div class="genome-map">
+      ${basePairs.map((bp, i) => {
+        const state = states[i];
+        return `<div class="bp-result-card ${state.cls}">
+          <div class="bpr-top">
+            <div class="bpr-name">${bp.name}</div>
+            <div class="bpr-badge" style="color:${state.color};background:${state.bg}">${state.label}</div>
+          </div>
+          <div class="bpr-pair">
+            <div class="bpr-el" style="color:${bp.colA};background:${bp.colA}18">${bp.elementA}</div>
+            <div class="bpr-plus">&#8596;</div>
+            <div class="bpr-el" style="color:${bp.colB};background:${bp.colB}18">${bp.elementB}</div>
+          </div>
+          <div class="bpr-signal" style="color:${state.color}">${scores[i]}/6 bond strength</div>
+        </div>`;
+      }).join('')}
+    </div>
+
+    <div class="section-mono">Pair analysis</div>
+    ${basePairs.map((bp, i) => {
+      const state = states[i];
+      const confirmedFindings = answers[i].map((oi, qi) => ({ oi, q: bp.questions[qi] }))
+        .filter(({ oi }) => oi !== null)
+        .map(({ oi, q }) => ({ text: q.opts[oi].text, signal: q.opts[oi].signal }));
+
+      return `<div class="detail-card">
+        <div class="dc-header" onclick="toggleDetail(${i})">
+          <div class="dc-indicator" style="background:${state.color}"></div>
+          <div class="dc-name">${bp.name}</div>
+          <div class="dc-state" style="color:${state.color}">${state.label}</div>
+          <div class="dc-arrow" id="dc-arrow-${i}">&#8964;</div>
+        </div>
+        <div class="dc-body" id="dc-body-${i}">
+          <div class="dc-what">${bp.what}</div>
+          <div class="dc-findings">
+            <div style="font-family:var(--mono);font-size:10px;color:var(--ink-3);letter-spacing:0.08em;text-transform:uppercase;margin-bottom:8px">Your answers indicated</div>
+            ${confirmedFindings.map(f => `
+              <div class="dc-finding">
+                <div class="dc-finding-dot" style="background:${f.signal === 'connected' ? 'var(--connected)' : f.signal === 'partial' ? 'var(--partial)' : 'var(--broken)'}"></div>
+                <span>${f.text}</span>
+              </div>`).join('')}
+          </div>
+          <div class="dc-fix">
+            <div class="dc-fix-label">How to rebond this pair</div>
+            <div class="dc-fix-text">${bp.fix}</div>
+          </div>
+        </div>
+      </div>`;
+    }).join('')}
+
+    ${priorities.length > 0 ? `
+    <div class="section-mono">Repair priority</div>
+    ${priorities.map(({ bp, urgent }, idx) => `
+      <div class="priority-row">
+        <div class="priority-num">0${idx + 1}</div>
+        <div class="priority-content"><strong style="color:${urgent ? 'var(--broken)' : 'var(--partial)'}">${bp.name}${urgent ? ' (broken)' : ' (partial)'}.</strong> ${bp.fix}</div>
+      </div>`).join('')}` : ''}
+
+    <div class="results-btns">
+      <button class="btn-dl-dk" onclick="window.print()">Download report</button>
+      <button class="btn-reset-dk" onclick="restart()">Recheck pairs</button>
+    </div>`;
+
+  document.getElementById('results-wrap').innerHTML = html;
+  showPage('page-results');
+
+  if (brokenPairs.length > 0) {
+    setTimeout(() => {
+      const firstBrokenIdx = basePairs.findIndex((_, i) => states[i].label === 'BROKEN');
+      if (firstBrokenIdx >= 0) toggleDetail(firstBrokenIdx);
+    }, 200);
+  }
+}
+
+function toggleDetail(i) {
+  const body = document.getElementById(`dc-body-${i}`);
+  const arrow = document.getElementById(`dc-arrow-${i}`);
+  body.classList.toggle('open');
+  arrow.classList.toggle('open');
+}
+
+function restart() {
+  currentBP = 0;
+  answers = Array(4).fill(null).map(() => Array(3).fill(null));
+  showPage('page-landing');
+}
+</script>
+</body>
+</html>
